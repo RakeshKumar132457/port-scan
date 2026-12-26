@@ -115,6 +115,8 @@ def run_cli(
         )
         report = asyncio.run(scan_targets(targets, ports, cfg, probe=probe))
         rendered = render_report(report, ns.format, include_all=ns.include_all)
+        if ns.output:
+            Path(ns.output).write_text(rendered, encoding="utf-8")
     except KeyboardInterrupt:
         print("Scan interrupted by user.", file=stderr)
         return 130
@@ -122,11 +124,11 @@ def run_cli(
         print(f"Error: {exc}", file=stderr)
         return 2
 
-    if ns.output:
-        Path(ns.output).write_text(rendered, encoding="utf-8")
     if not ns.quiet:
         stdout.write(rendered)
 
+    if report.hosts and all(h.error is not None for h in report.hosts):
+        return 1
     return 0
 
 

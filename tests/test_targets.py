@@ -27,6 +27,7 @@ class TestTargetsAndPorts(unittest.TestCase):
             ["127.0.0.1", "localhost"],
         )
         self.assertEqual(expand_targets(["127.0.0.1/32"]), ["127.0.0.1"])
+        self.assertEqual(expand_targets(["192.0.2.0/31"]), ["192.0.2.0", "192.0.2.1"])
         self.assertEqual(expand_targets(["192.0.2.0/30"]), ["192.0.2.1", "192.0.2.2"])
 
     def test_expand_targets_validation_and_cidr_cap(self) -> None:
@@ -35,7 +36,9 @@ class TestTargetsAndPorts(unittest.TestCase):
         with self.assertRaises(ValueError):
             expand_targets(["192.0.2.0/99"])
         with self.assertRaises(ValueError):
-            expand_targets(["10.0.0.0/16"], max_cidr_hosts=64)
+            expand_targets(["10.0.0.0/8"], max_cidr_hosts=64)
+        with self.assertRaises(ValueError):
+            expand_targets(["2001:db8::/64"], max_cidr_hosts=64)
 
     def test_resolve_service(self) -> None:
         self.assertEqual(resolve_service(22), "ssh")

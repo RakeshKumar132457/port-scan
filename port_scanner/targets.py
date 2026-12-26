@@ -112,12 +112,22 @@ def expand_targets(specs: Iterable[str], *, max_cidr_hosts: int = MAX_CIDR_HOSTS
             except ValueError as exc:
                 raise ValueError(f"Invalid CIDR target '{token}': {exc}") from exc
 
-            hosts = [str(net.network_address)] if net.num_addresses == 1 else [str(ip) for ip in net.hosts()]
-            if len(hosts) > max_cidr_hosts:
+            host_count = (
+                net.num_addresses
+                if net.num_addresses <= 2
+                else net.num_addresses - 2
+            )
+            if host_count > max_cidr_hosts:
                 raise ValueError(
-                    f"CIDR '{token}' expands to {len(hosts)} hosts (max allowed: {max_cidr_hosts})."
+                    f"CIDR '{token}' expands to {host_count} hosts (max allowed: {max_cidr_hosts})."
                 )
-            for host in hosts:
+            host_iter = (
+                [net.network_address]
+                if net.num_addresses == 1
+                else (list(net) if net.num_addresses == 2 else net.hosts())
+            )
+            for ip in host_iter:
+                host = str(ip)
                 if host not in seen:
                     seen.add(host)
                     targets.append(host)

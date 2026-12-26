@@ -110,11 +110,27 @@ class TestCliEndToEnd(unittest.TestCase):
                 self.assertEqual(int(rows[0]["port"]), srv.port)
                 self.assertEqual(rows[0]["state"], "open")
 
-    def test_invalid_inputs_return_exit_code_2(self) -> None:
+    def test_invalid_inputs_and_unwritable_output_return_clean_exit_codes(self) -> None:
         out, err = io.StringIO(), io.StringIO()
         rc = run_cli(["127.0.0.1", "-p", "99999"], stdout=out, stderr=err)
         self.assertEqual(rc, 2)
         self.assertIn("out of range", err.getvalue())
+
+        # Unwritable -o path must return clean exit code 2 (not traceback)
+        out, err = io.StringIO(), io.StringIO()
+        rc = run_cli(
+            ["127.0.0.1", "-p", "1", "-t", "0.05", "-o", "/nonexistent-dir-xyz/report.json"],
+            stdout=out,
+            stderr=err,
+        )
+        self.assertEqual(rc, 2)
+        self.assertIn("Error:", err.getvalue())
+
+        # Unresolvable host returns non-zero exit code 1 with error in report
+        out, err = io.StringIO(), io.StringIO()
+        rc = run_cli(["nonexistent.invalid.tld", "-p", "80"], stdout=out, stderr=err)
+        self.assertEqual(rc, 1)
+        self.assertIn("DNS resolution failed", out.getvalue())
 
 
 if __name__ == "__main__":
