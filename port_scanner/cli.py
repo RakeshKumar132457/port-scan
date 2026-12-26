@@ -17,10 +17,10 @@ from .targets import PORT_PRESETS, expand_targets, parse_ports
 def build_parser() -> argparse.ArgumentParser:
     presets = ", ".join(PORT_PRESETS.keys())
     parser = argparse.ArgumentParser(
-        prog="port-scan",
+        prog="pscan",
         description=(
             "Fast zero-dependency asyncio TCP port scanner with service detection, "
-            "banner grabbing, CIDR expansion, and table/JSON/CSV output."
+            "plaintext/TLS banner grabbing, CIDR expansion, and table/JSON/CSV output."
         ),
         epilog=(
             "Use only on networks and systems you own or have explicit authorization to test.\n"

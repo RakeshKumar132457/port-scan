@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
 import socket
+import ssl
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from port_scanner.models import PortResult, PortState
-from port_scanner.scanner import ScanConfig, scan_targets
+from port_scanner.scanner import ScanConfig, _probe_tls_banner, scan_targets
 
 
 def _unused_loopback_port() -> int:
@@ -86,6 +91,55 @@ class TestAsyncScanner(unittest.IsolatedAsyncioTestCase):
             await scan_targets(["127.0.0.1"], [80], ScanConfig(timeout=0))
         with self.assertRaises(ValueError):
             await scan_targets(["127.0.0.1"], [80], ScanConfig(concurrency=0))
+
+    async def test_tls_banner_probe_reads_protocol_and_http_head(self) -> None:
+        if not shutil.which("openssl"):
+            self.skipTest("openssl not installed")
+
+        with tempfile.TemporaryDirectory() as td:
+            cert = Path(td) / "cert.pem"
+            key = Path(td) / "key.pem"
+            subprocess.run(
+                [
+                    "openssl",
+                    "req",
+                    "-x509",
+                    "-newkey",
+                    "rsa:2048",
+                    "-keyout",
+                    str(key),
+                    "-out",
+                    str(cert),
+                    "-days",
+                    "1",
+                    "-nodes",
+                    "-subj",
+                    "/CN=localhost",
+                ],
+                check=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+            server_ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            server_ctx.load_cert_chain(certfile=str(cert), keyfile=str(key))
+
+            async def tls_http_handler(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+                await reader.read(128)
+                writer.write(b"HTTP/1.1 200 OK\r\nServer: LocalTLS\r\n\r\n")
+                await writer.drain()
+                writer.close()
+                await writer.wait_closed()
+
+            srv = await asyncio.start_server(tls_http_handler, "127.0.0.1", 0, ssl=server_ctx)
+            port = srv.sockets[0].getsockname()[1]
+            try:
+                banner = await _probe_tls_banner("localhost", "127.0.0.1", port, banner_timeout=1.0)
+                self.assertIn("TLS", banner)
+                self.assertIn("HTTP/1.1 200 OK", banner)
+            finally:
+                srv.close()
+                await srv.wait_closed()
 
 
 if __name__ == "__main__":
