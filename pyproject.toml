@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "port-scanner-python"
+version = "2.0.0"
+description = "Zero-dependency asyncio TCP port scanner CLI with service detection, banner grabbing, CIDR expansion, and table/JSON/CSV output."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+port-scan = "port_scanner.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["port_scanner*"]
